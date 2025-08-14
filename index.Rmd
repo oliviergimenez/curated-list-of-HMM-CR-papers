@@ -1,0 +1,258 @@
+---
+title: "Curated list of papers using hidden Markov models to analyse capture-recapture data"
+date: "last updated: `r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE, echo=FALSE}
+# Packages
+library(tidyverse)
+library(DT)
+library(bib2df)
+
+# Convert common LaTeX accent macros to UTF-8
+tex_to_utf8 <- function(x) {
+  if (is.null(x)) return(x)
+  y <- x
+
+  # --- Diacritics with braces, e.g. {\'e}, {\`a}, {\^o}, {\"u}, {\~n}, {\c c}, {\r a} ---
+  repl <- list(
+    # acute
+    "\\{\\\\'a\\}"="á","\\{\\\\'e\\}"="é","\\{\\\\'i\\}"="í","\\{\\\\'o\\}"="ó","\\{\\\\'u\\}"="ú","\\{\\\\'y\\}"="ý",
+    "\\{\\\\'A\\}"="Á","\\{\\\\'E\\}"="É","\\{\\\\'I\\}"="Í","\\{\\\\'O\\}"="Ó","\\{\\\\'U\\}"="Ú","\\{\\\\'Y\\}"="Ý",
+    # grave
+    "\\{\\\\`a\\}"="à","\\{\\\\`e\\}"="è","\\{\\\\`i\\}"="ì","\\{\\\\`o\\}"="ò","\\{\\\\`u\\}"="ù",
+    "\\{\\\\`A\\}"="À","\\{\\\\`E\\}"="È","\\{\\\\`I\\}"="Ì","\\{\\\\`O\\}"="Ò","\\{\\\\`U\\}"="Ù",
+    # circumflex
+    "\\{\\\\\\^a\\}"="â","\\{\\\\\\^e\\}"="ê","\\{\\\\\\^i\\}"="î","\\{\\\\\\^o\\}"="ô","\\{\\\\\\^u\\}"="û",
+    "\\{\\\\\\^A\\}"="Â","\\{\\\\\\^E\\}"="Ê","\\{\\\\\\^I\\}"="Î","\\{\\\\\\^O\\}"="Ô","\\{\\\\\\^U\\}"="Û",
+    # umlaut/diaeresis
+    "\\{\\\\\"a\\}"="ä","\\{\\\\\"e\\}"="ë","\\{\\\\\"i\\}"="ï","\\{\\\\\"o\\}"="ö","\\{\\\\\"u\\}"="ü","\\{\\\\\"y\\}"="ÿ",
+    "\\{\\\\\"A\\}"="Ä","\\{\\\\\"E\\}"="Ë","\\{\\\\\"I\\}"="Ï","\\{\\\\\"O\\}"="Ö","\\{\\\\\"U\\}"="Ü","\\{\\\\\"Y\\}"="Ÿ",
+    # tilde
+    "\\{\\\\~n\\}"="ñ","\\{\\\\~a\\}"="ã","\\{\\\\~o\\}"="õ","\\{\\\\~N\\}"="Ñ","\\{\\\\~A\\}"="Ã","\\{\\\\~O\\}"="Õ",
+    # cedilla
+    "\\{\\\\c\\s*c\\}"="ç","\\{\\\\c\\s*C\\}"="Ç",
+    # ring
+    "\\{\\\\r\\s*a\\}"="å","\\{\\\\r\\s*A\\}"="Å",
+    # ligatures & specials
+    "\\\\ae"="æ","\\\\AE"="Æ","\\\\oe"="œ","\\\\OE"="Œ","\\\\ss"="ß","\\\\o"="ø","\\\\O"="Ø","\\\\l"="ł","\\\\L"="Ł",
+    # double acute (Hungarian)
+    "\\{\\\\H\\s*o\\}"="ő","\\{\\\\H\\s*O\\}"="Ő","\\{\\\\H\\s*u\\}"="ű","\\{\\\\H\\s*U\\}"="Ű",
+    # caron / háček
+    "\\{\\\\v\\s*s\\}"="š","\\{\\\\v\\s*S\\}"="Š","\\{\\\\v\\s*c\\}"="č","\\{\\\\v\\s*C\\}"="Č",
+    "\\{\\\\v\\s*z\\}"="ž","\\{\\\\v\\s*Z\\}"="Ž","\\{\\\\v\\s*r\\}"="ř","\\{\\\\v\\s*R\\}"="Ř",
+    "\\{\\\\v\\s*t\\}"="ť","\\{\\\\v\\s*T\\}"="Ť","\\{\\\\v\\s*d\\}"="ď","\\{\\\\v\\s*D\\}"="Ď",
+    "\\{\\\\v\\s*n\\}"="ň","\\{\\\\v\\s*N\\}"="Ň",
+    # breve / ogonek / macron / dot-above
+    "\\{\\\\u\\s*a\\}"="ă","\\{\\\\u\\s*A\\}"="Ă","\\{\\\\u\\s*g\\}"="ğ","\\{\\\\u\\s*G\\}"="Ğ",
+    "\\{\\\\k\\s*a\\}"="ą","\\{\\\\k\\s*A\\}"="Ą","\\{\\\\k\\s*e\\}"="ę","\\{\\\\k\\s*E\\}"="Ę",
+    "\\{\\\\=a\\}"="ā","\\{\\\\=A\\}"="Ā","\\{\\\\=e\\}"="ē","\\{\\\\=E\\}"="Ē",
+    "\\{\\\\=i\\}"="ī","\\{\\\\=I\\}"="Ī","\\{\\\\=o\\}"="ō","\\{\\\\=O\\}"="Ō","\\{\\\\=u\\}"="ū","\\{\\\\=U\\}"="Ū",
+    "\\{\\\\.z\\}"="ż","\\{\\\\.Z\\}"="Ż",
+    # common escaped symbols
+    "\\\\&"="&","\\\\%"="%"
+  )
+
+  for (p in names(repl)) y <- gsub(p, repl[[p]], y, perl = TRUE)
+
+  # Also handle forms without braces like \'e, \`a, \^o, \"u
+  repl2 <- list(
+    "\\\\'a"="á","\\\\'e"="é","\\\\'i"="í","\\\\'o"="ó","\\\\'u"="ú","\\\\'y"="ý",
+    "\\\\'A"="Á","\\\\'E"="É","\\\\'I"="Í","\\\\'O"="Ó","\\\\'U"="Ú","\\\\'Y"="Ý",
+    "\\\\`a"="à","\\\\`e"="è","\\\\`i"="ì","\\\\`o"="ò","\\\\`u"="ù",
+    "\\\\`A"="À","\\\\`E"="È","\\\\`I"="Ì","\\\\`O"="Ò","\\\\`U"="Ù",
+    "\\\\\\^a"="â","\\\\\\^e"="ê","\\\\\\^i"="î","\\\\\\^o"="ô","\\\\\\^u"="û",
+    "\\\\\\^A"="Â","\\\\\\^E"="Ê","\\\\\\^I"="Î","\\\\\\^O"="Ô","\\\\\\^U"="Û",
+    "\\\\\"a"="ä","\\\\\"e"="ë","\\\\\"i"="ï","\\\\\"o"="ö","\\\\\"u"="ü","\\\\\"y"="ÿ",
+    "\\\\\"A"="Ä","\\\\\"E"="Ë","\\\\\"I"="Ï","\\\\\"O"="Ö","\\\\\"U"="Ü","\\\\\"Y"="Ÿ",
+    "\\\\~n"="ñ","\\\\~a"="ã","\\\\~o"="õ","\\\\~N"="Ñ","\\\\~A"="Ã","\\\\~O"="Õ"
+  )
+  for (p in names(repl2)) y <- gsub(p, repl2[[p]], y, perl = TRUE)
+
+  # Drop any remaining braces used for capitalization protection
+  y <- gsub("[{}]", "", y, perl = TRUE)
+  y
+}
+
+# Path to  BibTeX file
+bib_path <- "HMMcuratedlist.bib"  # adjust if needed
+
+# Read & parse the .bib
+bib <- bib2df::bib2df(bib_path)
+
+# Ensure expected columns exist (create as NA if missing)
+needed <- c("AUTHOR","TITLE","YEAR","ABSTRACT","DOI","URL")
+for (nm in needed) {
+  if (!nm %in% names(bib)) bib[[nm]] <- NA_character_
+}
+
+# --- Author formatting ---
+format_one_author <- function(x) {
+  x <- tex_to_utf8(x)           # <-- convert TeX accents
+  x <- str_squish(x)
+  if (is.na(x) || x == "") return("")
+  if (str_detect(x, ",")) {
+    parts <- str_split_fixed(x, ",", 2)
+    return(str_squish(paste(parts[, 2], parts[, 1])))
+  } else {
+    return(x)
+  }
+}
+
+format_authors_vec <- function(a) {
+  if (is.null(a)) return("")
+  if (is.atomic(a) && length(a) >= 1) {
+    parts <- a
+  } else {
+    a <- as.character(a)
+    parts <- str_split(a, "\\s+and\\s+", simplify = FALSE)[[1]]
+  }
+  parts <- parts[!is.na(parts) & parts != ""]
+  if (length(parts) == 0) return("")
+  parts <- tex_to_utf8(parts)                  # <-- convert here as well
+  nice  <- vapply(parts, format_one_author, character(1))
+  paste(nice, collapse = "; ")
+}
+
+#authors_vec <- purrr::map_chr(bib$AUTHOR, format_authors_vec)
+
+extract_surname <- function(x) {
+  x <- tex_to_utf8(x) %>% stringr::str_squish()
+  if (is.na(x) || x == "") return("")
+  if (stringr::str_detect(x, ",")) {
+    stringr::str_squish(stringr::str_split_fixed(x, ",", 2)[,1])  # "Last, First" -> "Last"
+  } else {
+    toks <- stringr::str_split(x, "\\s+")[[1]]
+    dplyr::last(toks)  # last token as a simple heuristic
+  }
+}
+
+format_authors_short_surname <- function(a) {
+  if (is.null(a)) return("")
+  parts <- if (is.atomic(a) && length(a) >= 1) {
+    a
+  } else {
+    str_split(as.character(a), "\\s+and\\s+", simplify = FALSE)[[1]]
+  }
+  parts <- parts[!is.na(parts) & parts != ""]
+  if (length(parts) == 0) return("")
+  parts <- tex_to_utf8(parts)
+  first <- extract_surname(parts[1])
+  if (length(parts) > 1) paste0(first, " et al.") else first
+}
+
+authors_vec <- purrr::map_chr(bib$AUTHOR, format_authors_short_surname)
+
+# --- Clickable title (prefer URL, else DOI) ---
+link_from_title <- function(title, url, doi) {
+  t <- title %>% replace_na("") %>% str_replace_all("[{}]", "")
+  u <- url   %>% replace_na("")
+  d <- doi   %>% replace_na("")
+  if (nzchar(u)) {
+    sprintf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>', u, t)
+  } else if (nzchar(d)) {
+    sprintf('<a href="https://doi.org/%s" target="_blank" rel="noopener noreferrer">%s</a>', d, t)
+  } else {
+    t
+  }
+}
+
+# Build links robustly (URL may be all NA)
+title_links <- purrr::pmap_chr(
+  tibble(TITLE = bib$TITLE, URL = bib$URL, DOI = bib$DOI),
+  ~ link_from_title(..1, ..2, ..3)
+)
+
+abstracts <- bib$ABSTRACT %>% replace_na("")
+years     <- bib$YEAR %>% as.character() %>% replace_na("")
+
+df <- tibble(
+  authors  = authors_vec,
+  year     = years,
+  title    = title_links,   # HTML anchor allowed below via escape = 3
+  abstract = abstracts
+) %>%
+  mutate(.ys = suppressWarnings(as.integer(stringr::str_extract(year, "\\d{4}")))) %>%
+  arrange(desc(.ys), authors) %>%
+  select(-.ys)
+```
+
+```{r echo=FALSE, message=FALSE, warning=FALSE}
+# Keep only authors, year, title (title keeps its HTML links)
+df_no_abs <- df %>% dplyr::select(authors, year, title)
+
+DT::datatable(
+  data = df_no_abs,
+  elementId = "hmm_table",
+  rownames = FALSE,
+  # Allow HTML only in the title column; escape authors & year
+  escape = c(1, 2),
+  options = list(
+    autoWidth = TRUE,
+    scrollX   = TRUE,
+    initComplete = JS(
+      "function(settings, json) {",
+      "$(this.api().table().header()).css({'background-color': '#88127C', 'color': '#fff'});",
+      "}"
+    )
+  )
+)
+```
+
+<!-- ```{r echo=FALSE, message=FALSE, warning=FALSE} -->
+<!-- library(htmltools) -->
+
+<!-- # Style only the abstract column (class-based, robust to column order) -->
+<!-- tags$style(HTML(" -->
+<!--   #hmm_table td.col-abstract {  -->
+<!--     white-space: normal !important;  -->
+<!--     min-width: 720px;        /* make the column wider */ -->
+<!--   } -->
+<!--   #hmm_table td.col-abstract details > summary { cursor: pointer; } -->
+<!--   #hmm_table td.col-abstract details[open] > summary { font-weight: 600; } -->
+<!--   #hmm_table td.col-abstract details .abs-body {  -->
+<!--     padding: .5em 0;  -->
+<!--     line-height: 1.55;  -->
+<!--   } -->
+<!-- ")) -->
+
+<!-- # Collapsible Abstract with a body div we can style -->
+<!-- df <- df %>% -->
+<!--   mutate( -->
+<!--     abstract = ifelse( -->
+<!--       is.na(abstract) | abstract == "", -->
+<!--       "", -->
+<!--       paste0( -->
+<!--         '<details><summary>Show abstract</summary><div class="abs-body">', -->
+<!--         htmlEscape(abstract), -->
+<!--         '</div></details>' -->
+<!--       ) -->
+<!--     ) -->
+<!--   ) -->
+
+<!-- DT::datatable( -->
+<!--   data = df, -->
+<!--   elementId = "hmm_table", -->
+<!--   rownames = FALSE, -->
+<!--   # HTML in title (col 3) & abstract (col 4); escape authors/year: -->
+<!--   escape = c(1, 2), -->
+<!--   class = "stripe hover order-column", -->
+<!--   options = list( -->
+<!--     autoWidth = TRUE, -->
+<!--     scrollX   = TRUE, -->
+<!--     columnDefs = list( -->
+<!--       # add a CSS class to the abstract column (0-based index 3) -->
+<!--       list(className = "col-abstract", targets = 3), -->
+<!--       # optional width hint for the abstract column -->
+<!--       list(width = "55%", targets = 3) -->
+<!--     ), -->
+<!--     initComplete = JS( -->
+<!--       "function(settings, json) {", -->
+<!--       "$(this.api().table().header()).css({'background-color': '#88127C', 'color': '#fff'});", -->
+<!--       "}" -->
+<!--     ) -->
+<!--   ) -->
+<!-- ) -->
+<!-- ``` -->
+
